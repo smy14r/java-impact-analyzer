@@ -1,4 +1,4 @@
-name: Java CLI
+name: Java Impact Analyzer
 on:
   push:
   pull_request:

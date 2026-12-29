@@ -1,4 +1,4 @@
-# Incremental Code Analysis & Change-Impact Tool
+# Java Impact Analyzer
 
 ## Goal
 
