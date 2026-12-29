@@ -1,0 +1,192 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Change-impact command report v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "command", "result", "statistics", "cacheDiagnostics", "limitations"],
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "command": {"enum": ["analyze", "impact", "select-tests", "verify-incremental"]},
+    "result": {"type": "object"},
+    "statistics": {"anyOf": [{"$ref": "#/$defs/statistics"}, {"type": "null"}]},
+    "cacheDiagnostics": {"type": "array", "items": {"type": "string"}},
+    "limitations": {"type": "array", "items": {"type": "string"}}
+  },
+  "allOf": [
+    {"if": {"properties": {"command": {"const": "analyze"}}}, "then": {"properties": {"result": {"$ref": "#/$defs/snapshot"}}}},
+    {"if": {"properties": {"command": {"const": "impact"}}}, "then": {"properties": {"result": {"$ref": "#/$defs/impact"}}}},
+    {"if": {"properties": {"command": {"const": "select-tests"}}}, "then": {"properties": {"result": {"$ref": "#/$defs/selection"}}}},
+    {"if": {"properties": {"command": {"const": "verify-incremental"}}}, "then": {"properties": {"result": {"$ref": "#/$defs/verification"}}}}
+  ],
+  "$defs": {
+    "strings": {"type": "array", "items": {"type": "string"}},
+    "hash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "diagnostic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "path", "line", "message"],
+      "properties": {
+        "code": {"type": "string"},
+        "path": {"type": "string"},
+        "line": {"type": "integer", "minimum": 0},
+        "message": {"type": "string"}
+      }
+    },
+    "diagnostics": {"type": "array", "items": {"$ref": "#/$defs/diagnostic"}},
+    "edge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "to", "path", "line", "kind"],
+      "properties": {
+        "from": {"type": "string"},
+        "to": {"type": "string"},
+        "path": {"type": "string"},
+        "line": {"type": "integer", "minimum": 0},
+        "kind": {"type": "string"}
+      }
+    },
+    "edges": {"type": "array", "items": {"$ref": "#/$defs/edge"}},
+    "sourceFile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hash", "types"],
+      "properties": {"hash": {"$ref": "#/$defs/hash"}, "types": {"$ref": "#/$defs/strings"}}
+    },
+    "sourceType": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "line"],
+      "properties": {"path": {"type": "string"}, "line": {"type": "integer", "minimum": 0}}
+    },
+    "snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "id", "configurationFingerprint", "files", "types", "edges", "diagnostics", "complete"],
+      "properties": {
+        "schemaVersion": {"const": 1},
+        "id": {"$ref": "#/$defs/hash"},
+        "configurationFingerprint": {"$ref": "#/$defs/hash"},
+        "files": {"type": "object", "additionalProperties": {"$ref": "#/$defs/sourceFile"}},
+        "types": {"type": "object", "additionalProperties": {"$ref": "#/$defs/sourceType"}},
+        "edges": {"$ref": "#/$defs/edges"},
+        "diagnostics": {"$ref": "#/$defs/diagnostics"},
+        "complete": {"type": "boolean"}
+      }
+    },
+    "statistics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["filesParsed", "cacheHits", "elapsedMillis", "phaseMillis"],
+      "properties": {
+        "filesParsed": {"type": "integer", "minimum": 0},
+        "cacheHits": {"type": "integer", "minimum": 0},
+        "elapsedMillis": {"type": "integer", "minimum": 0},
+        "phaseMillis": {
+          "type": "object",
+          "additionalProperties": {"type": "number", "minimum": 0}
+        }
+      }
+    },
+    "change": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "kind", "oldPath", "newPath"],
+      "properties": {
+        "type": {"type": "string"},
+        "kind": {"enum": ["ADDED", "DELETED", "MODIFIED", "CONFIGURATION_CHANGED"]},
+        "oldPath": {"type": ["string", "null"]},
+        "newPath": {"type": ["string", "null"]}
+      }
+    },
+    "explanation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "dependencyPath", "edges"],
+      "properties": {
+        "type": {"type": "string"},
+        "dependencyPath": {"$ref": "#/$defs/strings"},
+        "edges": {"$ref": "#/$defs/edges"}
+      }
+    },
+    "explanations": {"type": "array", "items": {"$ref": "#/$defs/explanation"}},
+    "git": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fromRevision", "toRevision", "fromCommit", "toCommit", "uncommittedIncluded", "resolutionPolicy"],
+      "properties": {
+        "fromRevision": {"type": "string", "minLength": 1},
+        "toRevision": {"type": "string", "minLength": 1},
+        "fromCommit": {"type": "string", "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"},
+        "toCommit": {"type": "string", "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"},
+        "uncommittedIncluded": {"const": false},
+        "resolutionPolicy": {"const": "same-running-jdk-and-explicit-jars"}
+      }
+    },
+    "impact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "oldSnapshot", "newSnapshot", "configurationFingerprint", "graphPolicy", "changes", "affected", "explanations", "diagnostics", "complete"],
+      "properties": {
+        "schemaVersion": {"const": 1},
+        "oldSnapshot": {"$ref": "#/$defs/hash"},
+        "newSnapshot": {"$ref": "#/$defs/hash"},
+        "configurationFingerprint": {"$ref": "#/$defs/hash"},
+        "graphPolicy": {"const": "conservative-old-new-union"},
+        "changes": {"type": "array", "items": {"$ref": "#/$defs/change"}},
+        "affected": {"$ref": "#/$defs/strings"},
+        "explanations": {"$ref": "#/$defs/explanations"},
+        "diagnostics": {"$ref": "#/$defs/diagnostics"},
+        "complete": {"type": "boolean"},
+        "git": {"anyOf": [{"$ref": "#/$defs/git"}, {"type": "null"}]}
+      }
+    },
+    "recommendation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["test", "mappedTypes", "explanations"],
+      "properties": {
+        "test": {"type": "string"},
+        "mappedTypes": {"$ref": "#/$defs/strings"},
+        "explanations": {"$ref": "#/$defs/explanations"}
+      }
+    },
+    "selection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "oldSnapshot", "newSnapshot", "selectedTests", "unmappedTypes", "diagnostics", "uncertain", "recommendFullSuite", "fullSuite"],
+      "properties": {
+        "schemaVersion": {"const": 1},
+        "oldSnapshot": {"$ref": "#/$defs/hash"},
+        "newSnapshot": {"$ref": "#/$defs/hash"},
+        "selectedTests": {"type": "array", "items": {"$ref": "#/$defs/recommendation"}},
+        "unmappedTypes": {"$ref": "#/$defs/strings"},
+        "diagnostics": {"$ref": "#/$defs/diagnostics"},
+        "uncertain": {"type": "boolean"},
+        "recommendFullSuite": {"type": "boolean"},
+        "fullSuite": {"type": "string"},
+        "git": {"anyOf": [{"$ref": "#/$defs/git"}, {"type": "null"}]}
+      }
+    },
+    "analysis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["snapshot", "statistics", "cacheDiagnostics"],
+      "properties": {
+        "snapshot": {"$ref": "#/$defs/snapshot"},
+        "statistics": {"$ref": "#/$defs/statistics"},
+        "cacheDiagnostics": {"$ref": "#/$defs/strings"}
+      }
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "equivalent", "incremental", "full"],
+      "properties": {
+        "schemaVersion": {"const": 1},
+        "equivalent": {"type": "boolean"},
+        "incremental": {"$ref": "#/$defs/analysis"},
+        "full": {"$ref": "#/$defs/analysis"}
+      }
+    }
+  }
+}

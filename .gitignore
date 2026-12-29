@@ -1,0 +1,6 @@
+target/
+.change-impact/
+*.log
+.DS_Store
+.idea/
+*.iml

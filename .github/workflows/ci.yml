@@ -1,0 +1,29 @@
+name: Java CLI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - run: mvn -B -ntp verify
+      - name: Smoke test packaged CLI
+        run: |
+          java -jar target/change-impact.jar analyze --project examples/demo/before --snapshot target/before.json
+          java -jar target/change-impact.jar impact --project examples/demo/after --before target/before.json --output target/impact.json
+          java -jar target/change-impact.jar select-tests --project examples/demo/after --impact target/impact.json --mapping examples/demo/after/test-mapping.json
+          java -jar target/change-impact.jar verify-incremental --project examples/demo/after
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-evaluation
+          path: |
+            target/benchmark-results.json
+            target/regression-results.json

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "fullSuite": "mvn -f examples/demo/after/pom.xml test",
+  "tests": [
+    {
+      "test": "demo.ServiceTest",
+      "path": "src/test/java/demo/ServiceTest.java",
+      "types": ["demo.Service", "demo.Utility"]
+    },
+    {
+      "test": "demo.IndependentTest",
+      "path": "src/test/java/demo/IndependentTest.java",
+      "types": ["demo.Independent"]
+    }
+  ]
+}
